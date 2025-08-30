@@ -1,0 +1,213 @@
+﻿﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Hyper-ECC Jacobian Visualizer</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #111;
+      color: white;
+      display: flex;
+      flex-direction: row;
+      height: 100vh;
+    }
+    #controls {
+      width: 250px;
+      padding: 15px;
+      background: #1a1a1a;
+      box-shadow: 2px 0 10px rgba(0,0,0,0.5);
+      overflow-y: auto;
+    }
+    #controls h2 {
+      margin-top: 0;
+      color: #4fc3f7;
+    }
+    .slider-group {
+      margin-bottom: 20px;
+    }
+    .slider-group label {
+      display: block;
+      margin-bottom: 5px;
+    }
+    canvas {
+      flex-grow: 1;
+      display: block;
+      background: #000;
+    }
+  </style>
+</head>
+<body>
+  <div id="controls">
+    <h2>Hyper-ECC Jacobian</h2>
+    <div class="slider-group">
+      <label for="aSlider">Coefficient a: <span id="aVal">1</span></label>
+      <input type="range" id="aSlider" min="-5" max="5" step="1" value="1">
+    </div>
+    <div class="slider-group">
+      <label for="bSlider">Coefficient b: <span id="bVal">0</span></label>
+      <input type="range" id="bSlider" min="-5" max="5" step="1" value="0">
+    </div>
+    <div class="slider-group">
+      <label for="cSlider">Coefficient c: <span id="cVal">1</span></label>
+      <input type="range" id="cSlider" min="-5" max="5" step="1" value="1">
+    </div>
+  </div>
+  <canvas id="canvas"></canvas>
+
+  <script>
+    // ======================
+    // 1. Curve coefficients
+    // ======================
+    let a = 1, b = 0, c = 1; // defaults
+
+    // ======================
+    // 2. Setup canvas
+    // ======================
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+    let width, height;
+
+    function resize() {
+      width = canvas.width = window.innerWidth - 250;
+      height = canvas.height = window.innerHeight;
+      render();
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    // ======================
+    // 3. Hyperelliptic curve
+    // Example: y^2 = x^5 + a*x^3 + b*x + c
+    // ======================
+    function f(x) {
+      return x**5 + a*x**3 + b*x + c;
+    }
+
+    function realY(x) {
+      let val = f(x);
+      return val >= 0 ? Math.sqrt(val) : NaN;
+    }
+
+    // ======================
+    // 4. Jacobian Point Ops (toy version)
+    // ======================
+    function pointDouble(P) {
+      // For simplicity: elliptic-like doubling (not full genus-2 Jacobian law)
+      let [x1, y1] = P;
+      if (y1 === 0) return null;
+      let m = (3*x1**2 + a) / (2*y1);
+      let x3 = m**2 - 2*x1;
+      let y3 = m*(x1 - x3) - y1;
+      return [x3, y3];
+    }
+
+    // ======================
+    // 5. Draw curve
+    // ======================
+    function drawCurve() {
+      ctx.strokeStyle = "#4fc3f7";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      let step = 0.05;
+      for (let x = -5; x <= 5; x += step) {
+        let y = realY(x);
+        if (!isNaN(y)) {
+          let [px, py] = toCanvas(x, y);
+          ctx.lineTo(px, py);
+        }
+      }
+      ctx.stroke();
+
+      // Draw symmetric negative y
+      ctx.beginPath();
+      for (let x = -5; x <= 5; x += step) {
+        let y = realY(x);
+        if (!isNaN(y)) {
+          let [px, py] = toCanvas(x, -y);
+          ctx.lineTo(px, py);
+        }
+      }
+      ctx.stroke();
+    }
+
+    // ======================
+    // 6. Coordinate transform
+    // ======================
+    function toCanvas(x, y) {
+      let scale = 50;
+      let cx = width/2 + x*scale;
+      let cy = height/2 - y*scale;
+      return [cx, cy];
+    }
+
+    function drawAxes() {
+      ctx.strokeStyle = "#555";
+      ctx.lineWidth = 1;
+      // X-axis
+      ctx.beginPath();
+      ctx.moveTo(0, height/2);
+      ctx.lineTo(width, height/2);
+      ctx.stroke();
+      // Y-axis
+      ctx.beginPath();
+      ctx.moveTo(width/2, 0);
+      ctx.lineTo(width/2, height);
+      ctx.stroke();
+    }
+
+    // ======================
+    // 7. Render
+    // ======================
+    function render() {
+      ctx.clearRect(0, 0, width, height);
+      drawAxes();
+      drawCurve();
+
+      // Example: point doubling at (1, sqrt(f(1)))
+      let P = [1, realY(1)];
+      if (!isNaN(P[1])) {
+        drawPoint(P, "yellow");
+        let Q = pointDouble(P);
+        if (Q) {
+          drawPoint(Q, "red");
+        }
+      }
+    }
+
+    function drawPoint(P, color) {
+      let [x, y] = P;
+      let [cx, cy] = toCanvas(x, y);
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 6, 0, 2*Math.PI);
+      ctx.fill();
+    }
+
+    // ======================
+    // 8. Slider controls
+    // ======================
+    const aSlider = document.getElementById("aSlider");
+    const bSlider = document.getElementById("bSlider");
+    const cSlider = document.getElementById("cSlider");
+
+    aSlider.addEventListener("input", () => {
+      a = parseInt(aSlider.value);
+      document.getElementById("aVal").innerText = a;
+      render();
+    });
+    bSlider.addEventListener("input", () => {
+      b = parseInt(bSlider.value);
+      document.getElementById("bVal").innerText = b;
+      render();
+    });
+    cSlider.addEventListener("input", () => {
+      c = parseInt(cSlider.value);
+      document.getElementById("cVal").innerText = c;
+      render();
+    });
+
+  </script>
+</body>
+</html>

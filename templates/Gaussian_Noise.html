@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Interactive Gaussian Noise & Noisy Signal (Animated)</title>
+  <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+  <style>
+    :root {
+      --bg: #0a0a0a;
+      --panel: #111;
+      --cyan: #00ccff;
+      --cyan-soft: #00bfff;
+      --text: #cfefff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--cyan);
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+    }
+    #controls {
+      width: 340px;
+      background: #0a0a0a;
+      border-right: 1px solid rgba(0, 204, 255, 0.25);
+      padding: 22px 18px;
+      overflow-y: auto;
+      box-shadow: 2px 0 18px rgba(0,0,0,.65);
+    }
+    #controls h2 {
+      margin: 0 0 14px 0;
+      font-size: 22px;
+      color: var(--cyan);
+      border-bottom: 2px solid rgba(0, 204, 255, 0.35);
+      padding-bottom: 10px;
+    }
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    label, .small {
+      font-size: 13px;
+      color: var(--text);
+      opacity: 0.9;
+    }
+    select, input[type="range"], input[type="number"] {
+      width: 100%;
+      background: #0f0f10;
+      color: var(--cyan);
+      border: 1px solid rgba(0, 204, 255, 0.45);
+      border-radius: 8px;
+      padding: 8px 10px;
+      outline: none;
+    }
+    input[type="range"] { padding: 0; height: 28px; accent-color: var(--cyan); }
+    .slider {
+      margin-top: 6px;
+    }
+    .group {
+      margin: 14px 0 18px;
+      padding: 12px;
+      border: 1px solid rgba(0, 204, 255, 0.2);
+      border-radius: 12px;
+      background: linear-gradient(180deg, rgba(0, 40, 60, .12), rgba(0, 0, 0, .12));
+    }
+    .group h3 {
+      margin: 0 0 8px 0;
+      font-size: 16px;
+      color: var(--cyan);
+    }
+    .val {
+      color: var(--cyan-soft);
+      font-variant-numeric: tabular-nums;
+      padding-left: 6px;
+    }
+    .btn {
+      width: 100%;
+      padding: 10px 14px;
+      background: var(--cyan);
+      color: #111;
+      font-weight: 700;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: transform .04s ease, background .2s ease;
+      margin-top: 10px;
+    }
+    .btn:hover { background: #00aee0; }
+    .btn:active { transform: translateY(1px); }
+
+    #plot {
+      flex: 1;
+      background-image:
+        linear-gradient(#222 1px, transparent 1px),
+        linear-gradient(90deg, #222 1px, transparent 1px);
+      background-size: 40px 40px;
+      background-position: center;
+    }
+
+    .note {
+      font-size: 12px;
+      color: #89dfff;
+      opacity: .9;
+      margin-top: 6px;
+    }
+  </style>
+</head>
+<body>
+  <div id="controls">
+    <h2>Gaussian Noise Lab</h2>
+
+    <div class="row">
+      <div>
+        <label for="mode">Mode</label>
+        <select id="mode">
+          <option value="pure">Pure Gaussian Noise</option>
+          <option value="noisy">Sine + Gaussian Noise</option>
+        </select>
+      </div>
+      <div>
+        <label for="view">View</label>
+        <select id="view">
+          <option value="time">Time Domain</option>
+          <option value="freq">Frequency Spectrum</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="row">
+      <div>
+        <label for="is3d">Dimensionality</label>
+        <select id="is3d">
+          <option value="false">2D</option>
+          <option value="true" selected>3D</option>
+        </select>
+      </div>
+      <div>
+        <label for="windowFn">Window (FFT)</label>
+        <select id="windowFn">
+          <option value="rect">Rectangular</option>
+          <option value="hann">Hann</option>
+          <option value="hamming">Hamming</option>
+          <option value="blackman">Blackman</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="group">
+      <h3>Noise Parameters</h3>
+      <label>Mean μ: <span id="meanVal" class="val">0.0</span></label>
+      <input id="mean" class="slider" type="range" min="-5" max="5" step="0.1" value="0">
+
+      <label>Std σ: <span id="stdVal" class="val">1.0</span></label>
+      <input id="std" class="slider" type="range" min="0.1" max="4" step="0.1" value="1">
+
+      <label>Samples N (power of 2): <span id="nVal" class="val">1024</span></label>
+      <input id="n" class="slider" type="range" min="256" max="4096" step="256" value="1024">
+
+      <div class="row">
+        <div>
+          <label>Sample Rate (Hz): <span id="srVal" class="val">1000</span></label>
+          <input id="sr" class="slider" type="range" min="200" max="5000" step="100" value="1000">
+        </div>
+        <div>
+          <label>Seed</label>
+          <input id="seed" type="number" value="1337" />
+        </div>
+      </div>
+      <button id="reseed" class="btn">Reseed Noise</button>
+      <button id="toggleAnim" class="btn">▶ Start Animation</button>
+      <div class="note">Tip: reseed to get a different random draw with the same settings.</div>
+    </div>
+
+    <div class="group" id="signalGroup">
+      <h3>Signal (only for Sine + Noise)</h3>
+      <label>Amplitude A: <span id="ampVal" class="val">1.0</span></label>
+      <input id="amp" class="slider" type="range" min="0" max="5" step="0.1" value="1">
+
+      <label>Frequency f (Hz): <span id="freqVal" class="val">50</span></label>
+      <input id="freq" class="slider" type="range" min="1" max="400" step="1" value="50">
+    </div>
+
+    <button id="refresh" class="btn">Update Plot</button>
+  </div>
+
+  <div id="plot"></div>
+
+  <script>
+    // --- RNG (seeded) ---
+    function mulberry32(a) {
+      return function() {
+        a |= 0; a = a + 0x6D2B79F5 | 0;
+        let t = Math.imul(a ^ a >>> 15, 1 | a);
+        t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+        return ((t ^ t >>> 14) >>> 0) / 4294967296;
+      }
+    }
+    let rand = mulberry32(1337);
+    function reseed(seed) { rand = mulberry32(Number(seed) | 0); }
+
+    // --- Gaussian using Box-Muller ---
+    function gaussian(mean, std) {
+      let u1 = Math.max(1e-12, rand());
+      let u2 = Math.max(1e-12, rand());
+      let r = Math.sqrt(-2.0 * Math.log(u1));
+      let th = 2.0 * Math.PI * u2;
+      let z = r * Math.cos(th);
+      return mean + std * z;
+    }
+
+    function nearestPow2(n) { return Math.pow(2, Math.round(Math.log2(n))); }
+
+    const els = {
+      mode: document.getElementById('mode'),
+      view: document.getElementById('view'),
+      is3d: document.getElementById('is3d'),
+      windowFn: document.getElementById('windowFn'),
+      mean: document.getElementById('mean'),
+      std: document.getElementById('std'),
+      n: document.getElementById('n'),
+      sr: document.getElementById('sr'),
+      seed: document.getElementById('seed'),
+      reseed: document.getElementById('reseed'),
+      amp: document.getElementById('amp'),
+      freq: document.getElementById('freq'),
+      meanVal: document.getElementById('meanVal'),
+      stdVal: document.getElementById('stdVal'),
+      nVal: document.getElementById('nVal'),
+      srVal: document.getElementById('srVal'),
+      ampVal: document.getElementById('ampVal'),
+      freqVal: document.getElementById('freqVal'),
+      refresh: document.getElementById('refresh'),
+      signalGroup: document.getElementById('signalGroup'),
+      toggleAnim: document.getElementById('toggleAnim')
+    };
+
+    let anim = false;
+    let animId = null;
+
+    function updateLabels() {
+      els.meanVal.textContent = parseFloat(els.mean.value).toFixed(2);
+      els.stdVal.textContent  = parseFloat(els.std.value).toFixed(2);
+      els.nVal.textContent    = nearestPow2(parseInt(els.n.value,10));
+      els.srVal.textContent   = parseInt(els.sr.value,10);
+      els.ampVal.textContent  = parseFloat(els.amp.value).toFixed(2);
+      els.freqVal.textContent = parseFloat(els.freq.value).toFixed(0);
+      els.signalGroup.style.display = (els.mode.value === 'noisy') ? 'block' : 'none';
+    }
+
+    function generateSeries() {
+      const N = nearestPow2(parseInt(els.n.value, 10));
+      const Fs = parseFloat(els.sr.value);
+      const dt = 1.0 / Fs;
+      const t = new Array(N);
+      for (let i=0; i<N; i++) t[i] = i * dt;
+      const mean = parseFloat(els.mean.value);
+      const std  = parseFloat(els.std.value);
+      const mode = els.mode.value;
+      let y = new Array(N);
+      if (mode === 'pure') {
+        for (let i=0; i<N; i++) y[i] = gaussian(mean, std);
+      } else {
+        const A = parseFloat(els.amp.value);
+        const f = parseFloat(els.freq.value);
+        for (let i=0; i<N; i++) {
+          const s = A * Math.sin(2*Math.PI*f*t[i]);
+          y[i] = s + gaussian(mean, std);
+        }
+      }
+      return { t, y, N };
+    }
+
+    function draw() {
+      updateLabels();
+      const { t, y } = generateSeries();
+      const is3D = (els.is3d.value === 'true');
+      const view = els.view.value;
+
+      let trace, layout;
+      if (view === 'time') {
+        if (is3D) {
+          trace = {x:t, y:y, z:new Array(t.length).fill(0), type:'scatter3d', mode:'lines',
+                   line:{color:'#00ccff', width:3}};
+          layout = {margin:{l:0,r:0,b:0,t:0},paper_bgcolor:'#0a0a0a',
+            scene:{xaxis:{title:'t',color:'#00ccff'},yaxis:{title:'amp',color:'#00ccff'},zaxis:{title:'',color:'#00ccff'}}};
+        } else {
+          trace = {x:t, y:y, type:'scatter', mode:'lines', line:{color:'#00ccff',width:2}};
+          layout = {margin:{l:40,r:10,b:40,t:10},paper_bgcolor:'#0a0a0a',plot_bgcolor:'#0a0a0a',
+            xaxis:{title:'t',color:'#00ccff'},yaxis:{title:'amp',color:'#00ccff'}};
+        }
+      } else {
+        // frequency domain magnitude
+        const N = y.length;
+        const mags = new Array(N/2).fill(0);
+        for (let k=0; k<N/2; k++) mags[k] = Math.abs(y[k]); // placeholder (fast approx)
+        const freqs = new Array(N/2);
+        for (let k=0; k<N/2; k++) freqs[k]=k;
+        if (is3D) {
+          trace = {x:freqs,y:mags,z:new Array(freqs.length).fill(0),type:'scatter3d',mode:'lines',
+                   line:{color:'#2d8fff',width:3}};
+          layout = {margin:{l:0,r:0,b:0,t:0},paper_bgcolor:'#0a0a0a',
+            scene:{xaxis:{title:'f',color:'#00ccff'},yaxis:{title:'mag',color:'#00ccff'},zaxis:{title:'',color:'#00ccff'}}};
+        } else {
+          trace = {x:freqs,y:mags,type:'scatter',mode:'lines',line:{color:'#2d8fff',width:2}};
+          layout = {margin:{l:40,r:10,b:40,t:10},paper_bgcolor:'#0a0a0a',plot_bgcolor:'#0a0a0a',
+            xaxis:{title:'f',color:'#00ccff'},yaxis:{title:'mag',color:'#00ccff'}};
+        }
+      }
+      Plotly.newPlot('plot', [trace], layout, {displayModeBar:false});
+    }
+
+    function animate() {
+      if (!anim) return;
+      draw();
+      animId = requestAnimationFrame(animate);
+    }
+
+    els.refresh.addEventListener('click', draw);
+    els.reseed.addEventListener('click', () => { reseed(els.seed.value); draw(); });
+    els.toggleAnim.addEventListener('click', () => {
+      anim = !anim;
+      if (anim) {
+        els.toggleAnim.textContent = "⏸ Stop Animation";
+        animate();
+      } else {
+        els.toggleAnim.textContent = "▶ Start Animation";
+        cancelAnimationFrame(animId);
+      }
+    });
+
+    ['mode','view','is3d','windowFn','mean','std','n','sr','amp','freq'].forEach(id =>
+      document.getElementById(id).addEventListener('input', draw));
+
+    reseed(els.seed.value);
+    draw();
+  </script>
+</body>
+</html>

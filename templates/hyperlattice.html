@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Interactive Cryptographic Lattice</title>
+  <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #0a0a0a;
+      color: #00ccff;
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+    }
+    #controls {
+      width: 20%;
+      background: #111;
+      padding: 20px;
+      box-shadow: 2px 0 10px rgba(0, 0, 0, 0.6);
+    }
+    #controls h2 {
+      text-align: center;
+      color: #00ccff;
+    }
+    .slider-container {
+      margin: 20px 0;
+    }
+    .slider-container label {
+      display: block;
+      margin-bottom: 6px;
+    }
+    .slider-container input, select {
+      width: 100%;
+      accent-color: #00ccff;
+      padding: 6px;
+      background: #111;
+      color: #00ccff;
+      border: 1px solid #00ccff;
+      border-radius: 6px;
+    }
+    #plot {
+      flex: 1;
+    }
+  </style>
+</head>
+<body>
+  <a href="index.html" style="
+    position: fixed;
+    bottom: 10px;
+    right: 10px;
+    background: #00bfff;
+    color: black;
+    padding: 10px 18px;
+    border-radius: 6px;
+    font-family: sans-serif;
+    font-size: 16px;
+    text-decoration: none;
+    z-index: 9999;
+  ">⬅ Back</a>
+  <div id="controls">
+    <h2>Lattice Controls</h2>
+
+    <div class="slider-container">
+      <label>Lattice Type:</label>
+      <select id="latticeType">
+        <option value="cubic">Cubic</option>
+        <option value="bcc">Body-Centered Cubic (BCC)</option>
+        <option value="fcc">Face-Centered Cubic (FCC)</option>
+        <option value="hex">Hexagonal</option>
+      </select>
+    </div>
+
+    <div class="slider-container">
+      <label>Spacing: <span id="spacingVal">2</span></label>
+      <input type="range" id="spacing" min="1" max="5" step="0.1" value="2">
+    </div>
+
+    <div class="slider-container">
+      <label>Rotation: <span id="rotationVal">0</span>°</label>
+      <input type="range" id="rotation" min="0" max="90" step="1" value="0">
+    </div>
+
+    <div class="slider-container">
+      <label>Noise: <span id="noiseVal">0</span></label>
+      <input type="range" id="noise" min="0" max="1" step="0.05" value="0">
+    </div>
+
+    <div class="slider-container">
+      <label>X Scale: <span id="scaleXVal">1</span></label>
+      <input type="range" id="scaleX" min="0.5" max="3" step="0.1" value="1">
+    </div>
+
+    <div class="slider-container">
+      <label>Y Scale: <span id="scaleYVal">1</span></label>
+      <input type="range" id="scaleY" min="0.5" max="3" step="0.1" value="1">
+    </div>
+
+    <div class="slider-container">
+      <label>Z Scale: <span id="scaleZVal">1</span></label>
+      <input type="range" id="scaleZ" min="0.5" max="3" step="0.1" value="1">
+    </div>
+  </div>
+
+  <div id="plot"></div>
+
+  <script>
+    function generateLattice(spacing, rotation, noise, scaleX, scaleY, scaleZ, type) {
+      let x = [], y = [], z = [];
+      let size = 4;
+      let angle = rotation * Math.PI / 180;
+
+      for (let i = -size; i <= size; i++) {
+        for (let j = -size; j <= size; j++) {
+          for (let k = -size; k <= size; k++) {
+            let points = [];
+
+            if (type === "cubic") {
+              points.push([i, j, k]);
+            }
+            else if (type === "bcc") {
+              points.push([i, j, k]);
+              points.push([i+0.5, j+0.5, k+0.5]); // body center
+            }
+            else if (type === "fcc") {
+              points.push([i, j, k]);
+              points.push([i+0.5, j+0.5, k]);
+              points.push([i+0.5, j, k+0.5]);
+              points.push([i, j+0.5, k+0.5]);
+            }
+            else if (type === "hex") {
+              let xh = i + (j % 2) * 0.5;
+              let yh = j * Math.sqrt(3)/2;
+              points.push([xh, yh, k]);
+            }
+
+            for (let [xi, yj, zk] of points) {
+              xi *= spacing;
+              yj *= spacing;
+              zk *= spacing;
+
+              // Rotation in XY plane
+              let xr = xi * Math.cos(angle) - yj * Math.sin(angle);
+              let yr = xi * Math.sin(angle) + yj * Math.cos(angle);
+              let zr = zk;
+
+              // Scaling
+              xr *= scaleX;
+              yr *= scaleY;
+              zr *= scaleZ;
+
+              // Noise
+              xr += (Math.random() - 0.5) * noise * spacing;
+              yr += (Math.random() - 0.5) * noise * spacing;
+              zr += (Math.random() - 0.5) * noise * spacing;
+
+              x.push(xr);
+              y.push(yr);
+              z.push(zr);
+            }
+          }
+        }
+      }
+      return {x, y, z};
+    }
+
+    function updateLattice() {
+      let spacing = parseFloat(document.getElementById("spacing").value);
+      let rotation = parseFloat(document.getElementById("rotation").value);
+      let noise = parseFloat(document.getElementById("noise").value);
+      let scaleX = parseFloat(document.getElementById("scaleX").value);
+      let scaleY = parseFloat(document.getElementById("scaleY").value);
+      let scaleZ = parseFloat(document.getElementById("scaleZ").value);
+      let type = document.getElementById("latticeType").value;
+
+      document.getElementById("spacingVal").innerText = spacing;
+      document.getElementById("rotationVal").innerText = rotation;
+      document.getElementById("noiseVal").innerText = noise;
+      document.getElementById("scaleXVal").innerText = scaleX;
+      document.getElementById("scaleYVal").innerText = scaleY;
+      document.getElementById("scaleZVal").innerText = scaleZ;
+
+      let lattice = generateLattice(spacing, rotation, noise, scaleX, scaleY, scaleZ, type);
+
+      let trace = {
+        x: lattice.x,
+        y: lattice.y,
+        z: lattice.z,
+        mode: 'markers',
+        type: 'scatter3d',
+        marker: { size: 3, color: '#00ccff' }
+      };
+
+      let layout = {
+        margin: {l:0, r:0, b:0, t:0},
+        paper_bgcolor: '#0a0a0a',
+        scene: {
+          xaxis: { color: '#00ccff' },
+          yaxis: { color: '#00ccff' },
+          zaxis: { color: '#00ccff' },
+        }
+      };
+
+      Plotly.newPlot('plot', [trace], layout);
+    }
+
+    document.querySelectorAll("input[type=range]").forEach(slider => {
+      slider.addEventListener("input", updateLattice);
+    });
+    document.getElementById("latticeType").addEventListener("change", updateLattice);
+
+    // Initial plot
+    updateLattice();
+  </script>
+</body>
+</html>
